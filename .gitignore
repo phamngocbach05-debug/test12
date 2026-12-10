@@ -1,0 +1,21 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Runtime logs
+*.log
+
+# Unrelated local files & nested repositories
+my-portfolio-final/
+LISTENING_6_DAP_AN.docx
+LISTENING_6_DAP_AN.txt
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key

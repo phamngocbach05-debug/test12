@@ -3,343 +3,787 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hệ Thống Điều Phối Xe Cứu Thương Thông Minh - MDP Simulation</title>
+  <title>Kemetra Dispatch - Smart Ambulance Command Center & RL Algorithms</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js 3D WebGL Library with Multi-CDN Fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+    }
+  </script>
 </head>
-<body class="dark-theme">
-  <!-- Top Navigation Header -->
-  <header class="app-header">
-    <div class="header-left">
-      <div class="logo-box">
-        <span class="logo-icon">🚑</span>
-        <div class="logo-text">
-          <h1>SMART DISPATCH COMMAND CENTER</h1>
-          <span class="subtitle">Mô Phỏng Điều Phối Cấp Cứu Đô Thị 80 Nút & Quy Trình Markov (MDP)</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Center Clock / Time Progress -->
-    <div class="header-center">
-      <div class="time-card">
-        <div class="time-label">THỜI GIAN MÔ PHỎNG</div>
-        <div class="time-display">
-          <span class="time-val" id="clock-minute">0</span>
-          <span class="time-max">/ <span id="clock-max">360</span> phút</span>
-        </div>
-        <div class="progress-bar-bg">
-          <div class="progress-bar-fill" id="time-progress-bar" style="width: 0%;"></div>
-        </div>
-      </div>
-      <div class="status-badge" id="sim-status-badge">
-        <span class="status-dot"></span>
-        <span id="sim-status-text">SẴN SÀNG</span>
-      </div>
-    </div>
-
-    <!-- Right Header Controls -->
-    <div class="header-right">
-      <div class="header-kpis">
-        <div class="kpi-pill success-pill">
-          <span class="kpi-title">THÀNH CÔNG</span>
-          <span class="kpi-num" id="kpi-served">0</span>
-          <span class="kpi-sub" title="Số ca hoàn hảo">(★ <span id="kpi-perfect">0</span>)</span>
-        </div>
-        <div class="kpi-pill fail-pill">
-          <span class="kpi-title">THẤT BẠI</span>
-          <span class="kpi-num" id="kpi-failed">0</span>
-        </div>
-        <div class="kpi-pill reward-pill">
-          <span class="kpi-title">REWARD</span>
-          <span class="kpi-num" id="kpi-reward">0.00</span>
+<body class="kemetra-body">
+  <div class="kemetra-app">
+    <!-- 1. LEFT SLIM NAVIGATION SIDEBAR (KEMETRA STYLE) -->
+    <aside class="kemetra-sidebar-nav">
+      <div class="sidebar-brand">
+        <div class="brand-icon-box">🚑</div>
+        <div class="brand-info">
+          <span class="brand-title">KEMETRA</span>
+          <span class="brand-subtitle">DISPATCH</span>
         </div>
       </div>
 
-      <div class="header-buttons">
-        <button id="btn-sound" class="icon-btn" title="Bật/Tắt âm thanh hiệu ứng">
-          <span id="sound-icon">🔊</span>
+      <nav class="sidebar-menu">
+        <button class="nav-item active" data-nav="tab-fleet" title="Bảng điều khiển tổng quan (Dashboard)">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
         </button>
-        <button id="btn-export-log" class="icon-btn" title="Tải toàn bộ nhật ký mô phỏng (.log)">
-          <span>📥 Tải Log</span>
+        <button class="nav-item" data-nav="live-map" title="Bản đồ mô phỏng thời gian thực (Live Map)">
+          <span class="nav-icon">🌐</span>
+          <span class="nav-text">Live Map</span>
         </button>
-        <button id="btn-config" class="btn btn-secondary" title="Cấu hình tham số môi trường">
-          <span>⚙️ Cấu Hình</span>
+        <button class="nav-item" data-nav="tab-qlearning" title="Học tăng cường Q-Learning (RL)">
+          <span class="nav-icon">🧠</span>
+          <span class="nav-text">Q-Learning RL</span>
         </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Container -->
-  <main class="main-container">
-    <!-- Left / Center: Interactive Map Canvas -->
-    <section class="map-section">
-      <div class="map-toolbar">
-        <div class="toolbar-group playback-group">
-          <button id="btn-play" class="btn btn-primary" title="Bắt đầu chạy tự động (Phím Space)">
-            <span class="btn-icon">▶</span> <span id="play-text">Chạy</span>
-          </button>
-          <button id="btn-step" class="btn btn-ctrl" title="Tiến 1 phút">
-            <span>⏭ +1p</span>
-          </button>
-          <button id="btn-step10" class="btn btn-ctrl" title="Tiến 10 phút">
-            <span>⏩ +10p</span>
-          </button>
-          <button id="btn-reset" class="btn btn-danger-outline" title="Khởi động lại mô phỏng">
-            <span>🔄 Reset</span>
-          </button>
-        </div>
-
-        <div class="toolbar-group speed-group">
-          <span class="label">Tốc độ:</span>
-          <input type="range" id="speed-slider" min="1" max="6" value="3" step="1" title="Điều chỉnh tốc độ phát">
-          <span class="speed-val" id="speed-val-text">2x</span>
-        </div>
-
-        <div class="toolbar-group mode-group">
-          <span class="label">Chế độ điều phối:</span>
-          <div class="toggle-switch">
-            <button id="mode-auto" class="toggle-btn active">🤖 Tự động (MDP)</button>
-            <button id="mode-manual" class="toggle-btn">✋ Thủ công</button>
-          </div>
-        </div>
-
-        <div class="toolbar-group map-tools">
-          <button id="btn-zoom-in" class="mini-btn" title="Phóng to">+</button>
-          <button id="btn-zoom-out" class="mini-btn" title="Thu nhỏ">-</button>
-          <button id="btn-zoom-fit" class="mini-btn" title="Vừa màn hình">⛶ Vừa</button>
-        </div>
-      </div>
-
-      <!-- Canvas Wrapper -->
-      <div class="canvas-wrapper" id="canvas-wrapper">
-        <canvas id="map-canvas"></canvas>
-
-        <!-- Floating Map Legend -->
-        <div class="map-legend">
-          <div class="legend-title">CHÚ THÍCH BẢN ĐỒ</div>
-          <div class="legend-grid">
-            <div class="legend-group">
-              <span class="group-title">Giao thông:</span>
-              <div class="legend-item"><span class="badge-dot dot-clear"></span> Thông thoáng (1)</div>
-              <div class="legend-item"><span class="badge-dot dot-mod"></span> Đông đúc (2)</div>
-              <div class="legend-item"><span class="badge-dot dot-heavy"></span> Ùn tắc (3)</div>
-            </div>
-            <div class="legend-group">
-              <span class="group-title">Xe Cứu Thương:</span>
-              <div class="legend-item"><span class="badge-dot dot-idle"></span> Rảnh (IDLE)</div>
-              <div class="legend-item"><span class="badge-dot dot-enroute"></span> Đang tới cuộc gọi</div>
-              <div class="legend-item"><span class="badge-dot dot-scene"></span> Sơ cứu hiện trường</div>
-              <div class="legend-item"><span class="badge-dot dot-hospital"></span> Chuyển tới BV</div>
-              <div class="legend-item"><span class="badge-dot dot-handover"></span> Bàn giao tại BV</div>
-            </div>
-            <div class="legend-group">
-              <span class="group-title">Cuộc gọi khẩn cấp:</span>
-              <div class="legend-item"><span class="call-badge sev-1">M1</span> 60p | Sơ cứu 4p</div>
-              <div class="legend-item"><span class="call-badge sev-2">M2</span> 40p | Sơ cứu 6p</div>
-              <div class="legend-item"><span class="call-badge sev-3">M3</span> 30p | Sơ cứu 8p</div>
-            </div>
-            <div class="legend-group">
-              <span class="group-title">Cơ sở y tế:</span>
-              <div class="legend-item"><span class="hosp-cross">✚</span> 4 Bệnh viện (BV 1-4)</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Manual Dispatch Notice Banner (hidden by default) -->
-        <div class="manual-dispatch-banner" id="manual-banner" style="display: none;">
-          <span class="banner-icon">👆</span>
-          <span id="manual-instruction">Chọn 1 xe rảnh (IDLE) rồi click vào 1 cuộc gọi đang chờ (PENDING) để phân công.</span>
-          <button id="btn-cancel-manual" class="mini-btn">Hủy chọn</button>
-        </div>
-
-        <!-- Element Inspector Tooltip / Card -->
-        <div class="inspector-popup" id="inspector-popup" style="display: none;">
-          <div class="popup-header">
-            <span class="popup-title" id="popup-title">Chi tiết thực thể</span>
-            <button class="popup-close" id="popup-close">×</button>
-          </div>
-          <div class="popup-body" id="popup-body">
-            <!-- Dynamic info loaded here -->
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right: Operations, MDP Metrics & Live Logs -->
-    <aside class="sidebar-section">
-      <!-- Tabs Navigation -->
-      <nav class="sidebar-tabs">
-        <button class="tab-btn active" data-tab="tab-fleet">🚑 Đội Xe & Hàng Đợi</button>
-        <button class="tab-btn" data-tab="tab-mdp">📊 Chỉ Số & MDP</button>
-        <button class="tab-btn" data-tab="tab-logs">📜 Nhật Ký Phút</button>
+        <button class="nav-item" data-nav="tab-sarsa" title="Học tăng cường SARSA (On-policy TD)">
+          <span class="nav-icon">⚡</span>
+          <span class="nav-text">SARSA RL</span>
+        </button>
+        <button class="nav-item" data-nav="tab-mc" title="Học tăng cường Monte Carlo (On-policy MC)">
+          <span class="nav-icon">🎲</span>
+          <span class="nav-text">Monte Carlo</span>
+        </button>
+        <button class="nav-item" data-nav="tab-mdp" title="Không gian MDP & Phân tích Reward">
+          <span class="nav-icon">📈</span>
+          <span class="nav-text">MDP Predict</span>
+        </button>
+        <button class="nav-item" data-nav="tab-logs" title="Nhật ký sự kiện điều phối">
+          <span class="nav-icon">📜</span>
+          <span class="nav-text">Events Log</span>
+        </button>
+        <button class="nav-item" id="nav-btn-config" title="Cấu hình tham số môi trường">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">Settings</span>
+        </button>
       </nav>
 
-      <!-- Tab 1: Fleet & Queue -->
-      <div class="tab-content active" id="tab-fleet">
-        <!-- 3 Pending Call Slots -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>HÀNG ĐỢI CUỘC GỌI (3 SLOTS CỐ ĐỊNH)</h3>
-            <span class="badge" id="pending-badge">0/3 Pending</span>
-          </div>
-          <div class="slots-container" id="slots-container">
-            <!-- Dynamic Slots 0, 1, 2 -->
-          </div>
-        </div>
-
-        <!-- Ambulances Fleet -->
-        <div class="panel-box fleet-box">
-          <div class="panel-header">
-            <h3>TRẠNG THÁI ĐỘI XE CỨU THƯƠNG (<span id="fleet-count">6</span> XE)</h3>
-            <span class="badge" id="idle-badge">6/6 Rảnh</span>
-          </div>
-          <div class="ambulance-list" id="ambulance-list">
-            <!-- Dynamic Ambulance Cards -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Tab 2: MDP & KPIs -->
-      <div class="tab-content" id="tab-mdp">
-        <!-- Reward Metrics -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>PHÂN TÍCH HÀM PHẦN THƯỞNG (REWARD)</h3>
-            <span class="badge reward-num" id="mdp-total-reward">0.00</span>
-          </div>
-          <div class="reward-breakdown-list">
-            <div class="reward-row">
-              <span class="reward-name">Phạt thời gian chờ (Wait Penalty):</span>
-              <span class="reward-val text-danger" id="r-wait">0.00</span>
-            </div>
-            <div class="reward-row">
-              <span class="reward-name">Phạt cuộc gọi thất bại (Failure Penalty):</span>
-              <span class="reward-val text-danger" id="r-fail">0.00</span>
-            </div>
-            <div class="reward-row">
-              <span class="reward-name">Phạt quãng đường di chuyển (-0.05/km):</span>
-              <span class="reward-val text-warning" id="r-dist">0.00</span>
-            </div>
-            <div class="reward-row">
-              <span class="reward-name">Thưởng hoàn thành cuộc gọi (Bonus):</span>
-              <span class="reward-val text-success" id="r-bonus">+0.00</span>
-            </div>
-            <div class="reward-divider"></div>
-            <div class="reward-row font-bold">
-              <span>Phần thưởng bước vừa qua (r_t):</span>
-              <span id="r-step">0.00</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- MDP Spaces & Mask -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>KHÔNG GIAN MDP & ACTION MASK</h3>
-          </div>
-          <div class="mdp-info-grid">
-            <div class="mdp-info-item">
-              <span class="label">Số hành động tiềm năng |A|:</span>
-              <span class="val" id="mdp-potential-actions">229</span>
-            </div>
-            <div class="mdp-info-item">
-              <span class="label">Hành động hợp lệ bước này:</span>
-              <span class="val text-success" id="mdp-valid-actions">1 / 229</span>
-            </div>
-            <div class="mdp-info-item">
-              <span class="label">Mã hành động chọn (action_id):</span>
-              <span class="val" id="mdp-action-id">0</span>
-            </div>
-            <div class="mdp-info-item full-width">
-              <span class="label">Phân công đồng thời giải mã:</span>
-              <span class="val code-font" id="mdp-decoded-action">[] (Không phân công)</span>
-            </div>
-            <div class="mdp-info-item full-width">
-              <span class="label">Tỉ lệ phục vụ thành công:</span>
-              <div class="progress-bar-bg">
-                <div class="progress-bar-fill bg-success" id="success-rate-bar" style="width: 0%;"></div>
-              </div>
-              <span class="val-sub" id="success-rate-text">0.0%</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Hospitals Overview -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>4 BỆNH VIỆN TIẾP NHẬN</h3>
-          </div>
-          <div class="hospital-list" id="hospital-list">
-            <!-- 4 Hospitals info loaded dynamically -->
-          </div>
-        </div>
-      </div>
-
-      <!-- Tab 3: Logs -->
-      <div class="tab-content" id="tab-logs">
-        <div class="log-control-bar">
-          <div class="log-filter-buttons">
-            <button class="filter-btn active" data-filter="all">Tất cả</button>
-            <button class="filter-btn" data-filter="calls">Cuộc gọi</button>
-            <button class="filter-btn" data-filter="amb">Xe</button>
-            <button class="filter-btn" data-filter="traffic">Giao thông</button>
-          </div>
-          <button id="btn-copy-log" class="mini-btn">📋 Copy</button>
-        </div>
-        <div class="log-container" id="log-container">
-          <pre id="log-text">Đang tải dữ liệu mô phỏng...</pre>
-        </div>
+      <div class="sidebar-footer">
+        <button class="nav-item" id="nav-btn-help" title="Trợ giúp & Hướng dẫn sử dụng">
+          <span class="nav-icon">❓</span>
+          <span class="nav-text">Get Help</span>
+        </button>
       </div>
     </aside>
-  </main>
 
-  <!-- Configuration Modal -->
+    <!-- 2. MAIN WORKSPACE -->
+    <div class="kemetra-main-workspace">
+      <!-- TOP SAAS BROWSER-STYLE HEADER (like kemetra.com header in reference image) -->
+      <header class="kemetra-top-header">
+        <div class="header-breadcrumbs">
+          <span class="crumb-brand">kemetra.com</span>
+          <span class="crumb-slash">/</span>
+          <span class="crumb-active">Central Dispatch Command</span>
+        </div>
+
+        <div class="header-right-zone">
+          <!-- Top Navigation Sub-Tabs Pills (Overview, Q-Learning, SARSA, MC, MDP, Device log) -->
+          <div class="header-pills-nav">
+            <button class="kemetra-pill-btn tab-btn active" data-tab="tab-fleet">Overview</button>
+            <button class="kemetra-pill-btn tab-btn" data-tab="tab-qlearning">Q-Learning RL</button>
+            <button class="kemetra-pill-btn tab-btn" data-tab="tab-sarsa">SARSA RL</button>
+            <button class="kemetra-pill-btn tab-btn" data-tab="tab-mc">Monte Carlo</button>
+            <button class="kemetra-pill-btn tab-btn" data-tab="tab-mdp">MDP & Metrics</button>
+            <button class="kemetra-pill-btn tab-btn" data-tab="tab-logs">Device log</button>
+          </div>
+
+          <!-- Utility Quick Actions & User Profile -->
+          <div class="header-profile-cluster">
+            <button id="btn-sound" class="kemetra-icon-action" title="Bật/Tắt âm thanh hiệu ứng">
+              <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-export-log" class="kemetra-icon-action" title="Tải toàn bộ file log (.log)">
+              <span>📥</span>
+            </button>
+            <button id="btn-config" class="kemetra-icon-action" title="Cấu hình tham số môi trường">
+              <span>⚙️</span>
+            </button>
+
+            <div class="user-profile-badge" title="Tài khoản Chỉ huy Điều phối Trung tâm">
+              <span class="user-avatar-circle">👩‍⚕️</span>
+              <div class="user-text-meta">
+                <span class="user-display-name">Jane Cooper</span>
+                <span class="user-display-role">DISPATCH CHIEF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- TWO-COLUMN WORKSPACE BODY: MAP ON LEFT/CENTER, DASHBOARD ON RIGHT -->
+      <main class="kemetra-workspace-body">
+        <!-- ===================================================================
+             CENTER COLUMN: INTERACTIVE MAP & SIMULATION CONTROLS
+             =================================================================== -->
+        <section class="kemetra-map-column">
+          <!-- Location Header Card (Styled after Central Austin card in screenshot) -->
+          <div class="kemetra-card location-header-card">
+            <div class="loc-card-header">
+              <div class="loc-brand-area">
+                <span class="loc-pin-icon">📍</span>
+                <div>
+                  <div class="loc-title-row">
+                    <h2 class="loc-main-title">Central Urban Grid (80 Nút Giao)</h2>
+                    <span class="loc-fav-star">☆</span>
+                  </div>
+                  <div class="loc-status-line">
+                    <span class="status-online-dot"></span>
+                    <span class="status-online-text">Online</span>
+                    <span class="status-update-text">
+                      Thời gian: <strong id="clock-minute">0</strong> / <span id="clock-max">360</span> phút
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="loc-sim-badge">
+                <div class="status-badge" id="sim-status-badge">
+                  <span class="status-dot"></span>
+                  <span id="sim-status-text">SẴN SÀNG</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sublocation & Progress Bar -->
+            <div class="loc-sublocation-row">
+              <div class="subloc-meta">
+                <span class="subloc-label">Location:</span>
+                <span class="subloc-val">Khu Đô Thị Trung Tâm</span>
+              </div>
+              <div class="subloc-meta">
+                <span class="subloc-label">Sublocation:</span>
+                <span class="subloc-val">172 Cung Đường • 4 Bệnh Viện Cấp Cứu</span>
+              </div>
+            </div>
+            <div class="loc-progress-bar-bg">
+              <div class="progress-bar-fill" id="time-progress-bar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Simulation Toolbar Card (Play, Speed, Mode Switch, 3D/2D, Camera) -->
+          <div class="kemetra-card map-toolbar-card">
+            <!-- Playback Controls -->
+            <div class="toolbar-cluster playback-cluster">
+              <button id="btn-play" class="btn btn-kemetra-primary" title="Bắt đầu chạy tự động (Phím Space)">
+                <span class="btn-icon">▶</span> <span id="play-text">Chạy</span>
+              </button>
+              <button id="btn-step" class="btn btn-kemetra-ctrl" title="Tiến 1 phút">
+                <span>⏭ +1p</span>
+              </button>
+              <button id="btn-step10" class="btn btn-kemetra-ctrl" title="Tiến 10 phút">
+                <span>⏩ +10p</span>
+              </button>
+              <button id="btn-reset" class="btn btn-kemetra-danger" title="Khởi động lại mô phỏng">
+                <span>🔄 Reset</span>
+              </button>
+            </div>
+
+            <!-- Speed Slider -->
+            <div class="toolbar-cluster speed-cluster">
+              <span class="cluster-label">Tốc độ:</span>
+              <input type="range" id="speed-slider" min="1" max="6" value="3" step="1" title="Điều chỉnh tốc độ phát">
+              <span class="speed-indicator" id="speed-val-text">2x</span>
+            </div>
+
+            <!-- Algorithm Switch (Heuristic, Q-Learning, SARSA, Monte Carlo, Manual) -->
+            <div class="toolbar-cluster mode-cluster">
+              <span class="cluster-label">Thuật toán:</span>
+              <div class="pill-toggle-group">
+                <button id="mode-auto" class="pill-toggle-btn active" title="Thuật toán Heuristic Baseline chuẩn">🤖 Heuristic</button>
+                <button id="mode-qlearning" class="pill-toggle-btn" title="Thuật toán Học Tăng Cường Q-Learning RL">🧠 Q-Learning</button>
+                <button id="mode-sarsa" class="pill-toggle-btn" title="Thuật toán On-Policy TD SARSA RL">⚡ SARSA</button>
+                <button id="mode-mc" class="pill-toggle-btn" title="Thuật toán On-Policy First-Visit Monte Carlo">🎲 Monte Carlo</button>
+                <button id="mode-manual" class="pill-toggle-btn" title="Phân công thủ công">✋ Thủ công</button>
+              </div>
+            </div>
+
+            <!-- 3D / 2D View Switch -->
+            <div class="toolbar-cluster view-cluster">
+              <span class="cluster-label">Chế độ:</span>
+              <div class="pill-toggle-group">
+                <button id="btn-view-3d" class="pill-toggle-btn active" title="Chế độ 3D WebGL không gian">🌐 3D</button>
+                <button id="btn-view-2d" class="pill-toggle-btn" title="Chế độ 2D phẳng truyền thống">🗺️ 2D</button>
+              </div>
+            </div>
+
+            <!-- Style Theme Switcher -->
+            <div class="toolbar-cluster style-cluster">
+              <button id="btn-theme-style" class="btn btn-kemetra-outline" title="Chuyển đổi: 🌿 Sa hình thực tế / 🌙 Đô thị ban đêm">
+                🌿 Sa hình thực tế
+              </button>
+            </div>
+
+            <!-- 3D Camera Presets -->
+            <div class="toolbar-cluster camera-cluster" id="camera-presets-group">
+              <span class="cluster-label">Góc nhìn:</span>
+              <button id="cam-iso" class="mini-pill-btn active" title="Toàn cảnh 3D góc nghiêng 45°">Toàn cảnh</button>
+              <button id="cam-street" class="mini-pill-btn" title="Góc nhìn tầm phố">Góc phố</button>
+              <button id="cam-top" class="mini-pill-btn" title="Góc nhìn thẳng từ trên xuống">Nhìn trên</button>
+              <button id="cam-follow" class="mini-pill-btn" title="Tự động bám theo xe đang làm nhiệm vụ">Bám xe</button>
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="toolbar-cluster zoom-cluster">
+              <button id="btn-zoom-in" class="mini-icon-btn" title="Phóng to">+</button>
+              <button id="btn-zoom-out" class="mini-icon-btn" title="Thu nhỏ">-</button>
+              <button id="btn-zoom-fit" class="mini-icon-btn" title="Căn giữa bản đồ">⛶</button>
+            </div>
+          </div>
+
+          <!-- Canvas Wrapper (Holds Three.js 3D WebGL, 2D Canvas & Overlays) -->
+          <div class="kemetra-card map-display-card">
+            <div class="canvas-wrapper" id="canvas-wrapper">
+              <canvas id="map-canvas-3d"></canvas>
+              <canvas id="map-canvas" style="display: none;"></canvas>
+
+              <!-- Dynamic 3D Projected Screen Badges -->
+              <div class="badges-overlay-3d" id="badges-overlay-3d"></div>
+
+              <!-- Map Legend Floating Card -->
+              <div class="map-legend">
+                <div class="legend-title">CHÚ THÍCH SA HÌNH THỰC TẾ</div>
+                <div class="legend-grid">
+                  <div class="legend-group">
+                    <span class="group-title">Giao thông:</span>
+                    <div class="legend-item"><span class="badge-dot dot-clear"></span> 🟢 Thông thoáng (1)</div>
+                    <div class="legend-item"><span class="badge-dot dot-mod"></span> 🟡 Đông đúc (2)</div>
+                    <div class="legend-item"><span class="badge-dot dot-heavy"></span> 🔴 Ùn tắc (3)</div>
+                  </div>
+                  <div class="legend-group">
+                    <span class="group-title">Đội xe cấp cứu:</span>
+                    <div class="legend-item"><span class="badge-dot dot-idle"></span> 🔵 Rảnh (IDLE)</div>
+                    <div class="legend-item"><span class="badge-dot dot-enroute"></span> 🟡 Đang đến cuộc gọi</div>
+                    <div class="legend-item"><span class="badge-dot dot-scene"></span> 🟣 Sơ cứu hiện trường</div>
+                    <div class="legend-item"><span class="badge-dot dot-hospital"></span> 🔴 Chuyển tới BV</div>
+                  </div>
+                  <div class="legend-group">
+                    <span class="group-title">Cuộc gọi khẩn cấp:</span>
+                    <div class="legend-item"><span class="call-badge sev-1">M1</span> 60p | Sơ cứu 4p</div>
+                    <div class="legend-item"><span class="call-badge sev-2">M2</span> 40p | Sơ cứu 6p</div>
+                    <div class="legend-item"><span class="call-badge sev-3">M3</span> 30p | Sơ cứu 8p</div>
+                  </div>
+                  <div class="legend-group">
+                    <span class="group-title">Sa hình hạ tầng:</span>
+                    <div class="legend-item"><span class="hosp-cross">✚</span> 4 Bệnh viện (BV 1-4)</div>
+                    <div class="legend-item"><span style="color:#ef4444; font-weight:bold;">➔</span> Quỹ đạo đỏ dẫn hướng xe</div>
+                    <div class="legend-item"><span style="color:#eab308; font-weight:bold;">═</span> Nhựa Asphalt & Vạch Zebra</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Manual Dispatch Notice Banner -->
+              <div class="manual-dispatch-banner" id="manual-banner" style="display: none;">
+                <span class="banner-icon">👆</span>
+                <span id="manual-instruction">Chọn 1 xe rảnh (IDLE) rồi click vào 1 cuộc gọi đang chờ (PENDING) để phân công.</span>
+                <button id="btn-cancel-manual" class="mini-btn">Hủy chọn</button>
+              </div>
+
+              <!-- Element Inspector Popup -->
+              <div class="inspector-popup" id="inspector-popup" style="display: none;">
+                <div class="popup-header">
+                  <span class="popup-title" id="popup-title">Chi tiết thực thể</span>
+                  <button class="popup-close" id="popup-close">×</button>
+                </div>
+                <div class="popup-body" id="popup-body"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             RIGHT COLUMN: KEY METRICS, TRAFFIC INSIGHTS & CTECC STATUS
+             =================================================================== -->
+        <aside class="kemetra-dashboard-column">
+          <!-- 1. KEY METRICS GRID (Exact 6 cards grid matching the screenshot) -->
+          <div class="section-header-row">
+            <h3 class="section-title">Key Metrics</h3>
+            <span class="time-range-badge">✓ Last 360 Phút</span>
+          </div>
+
+          <div class="key-metrics-grid">
+            <!-- Metric Card 1: Camera Connect style -> Đội Xe Cứu Thương Sẵn Sàng -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-purple">
+                <span>📹</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">Đội Xe Cứu Thương</span>
+                <div class="metric-value-row">
+                  <span class="metric-value" id="idle-badge">6/6 Rảnh</span>
+                  <span class="metric-sub-tag">Tổng <span id="fleet-count">6</span> xe</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric Card 2: V2X Connect style -> Mạng Lưới Hạ Tầng -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-pink">
+                <span>📡</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">V2X Hạ Tầng</span>
+                <div class="metric-value-row">
+                  <span class="metric-value">172 / 172</span>
+                  <span class="metric-sub-tag">80 Nút giao</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric Card 3: Signal Flash style -> Cuộc Gọi Thành Công -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-blue">
+                <span>❇️</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">Cuộc Gọi Thành Công</span>
+                <div class="metric-value-row">
+                  <span class="metric-value text-success" id="kpi-served">0</span>
+                  <span class="metric-sub-tag">(★ Hoàn hảo <span id="kpi-perfect">0</span>)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric Card 4: Conflict Event style -> Hàng Đợi Cuộc Gọi -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-orange">
+                <span>📑</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">Hàng Đợi Cuộc Gọi</span>
+                <div class="metric-value-row">
+                  <span class="metric-value text-warning" id="pending-badge">0/3 Pending</span>
+                  <span class="metric-sub-tag">3 Slots Cố định</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric Card 5: Accident Events style -> Cuộc Gọi Thất Bại -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-green">
+                <span>🚨</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">Cuộc Gọi Thất Bại</span>
+                <div class="metric-value-row">
+                  <span class="metric-value text-danger" id="kpi-failed">0</span>
+                  <span class="metric-sub-tag">Overtime / Cancel</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric Card 6: Flood Events style -> Reward Tích Lũy -->
+            <div class="metric-card">
+              <div class="metric-icon-box icon-red">
+                <span>🎯</span>
+              </div>
+              <div class="metric-info">
+                <span class="metric-label">Reward Tích Lũy</span>
+                <div class="metric-value-row">
+                  <span class="metric-value text-primary" id="kpi-reward">0.00</span>
+                  <span class="metric-sub-tag">Mục tiêu RL</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. TABBED CONTENT CONTAINERS (Overview, Q-Learning, SARSA, MC, MDP, Logs) -->
+          <div class="tab-panels-wrapper">
+            <!-- TAB 1: FLEET & PENDING QUEUE (Overview) -->
+            <div class="tab-content active" id="tab-fleet">
+              <!-- Section: Traffic & Pending Call Slots -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🔄</span>
+                    <h4 class="card-heading">HÀNG ĐỢI CUỘC GỌI (3 SLOTS CỐ ĐỊNH)</h4>
+                  </div>
+                  <span class="card-pill-tag">FIFO Queue</span>
+                </div>
+                <div class="slots-container" id="slots-container">
+                  <!-- Dynamic Slots 0, 1, 2 -->
+                </div>
+              </div>
+
+              <!-- Section: CTECC Department Ambulance Fleet Status -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🏥</span>
+                    <h4 class="card-heading">TRẠNG THÁI ĐỘI XE CỨU THƯƠNG (CTECC FLEET)</h4>
+                  </div>
+                  <span class="card-pill-tag tag-live">Live Dispatch</span>
+                </div>
+                <div class="ambulance-list" id="ambulance-list">
+                  <!-- Dynamic Ambulance Cards -->
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: Q-LEARNING REINFORCEMENT LEARNING -->
+            <div class="tab-content" id="tab-qlearning">
+              <!-- Q-Learning Agent Metadata Card -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🧠</span>
+                    <h4 class="card-heading">AGENT HỌC TĂNG CƯỜNG (Q-LEARNING)</h4>
+                  </div>
+                  <span class="card-pill-tag" id="ql-mode-badge" style="background:#f3e8ff; color:#7e22ce;">Q-Policy Ready</span>
+                </div>
+                <div class="ql-stats-grid">
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Số trạng thái đã học:</span>
+                    <span class="ql-stat-val text-accent" id="ql-states-count">87</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Mục Q-Values:</span>
+                    <span class="ql-stat-val" id="ql-entries-count">283</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Hệ số khám phá (ε):</span>
+                    <span class="ql-stat-val" id="ql-epsilon">0.05</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Tốc độ học (α) / γ:</span>
+                    <span class="ql-stat-val">0.15 / 0.95</span>
+                  </div>
+                  <div class="ql-stat-item full-width">
+                    <span class="ql-stat-label">Khóa trạng thái hiện tại s_t:</span>
+                    <span class="ql-stat-val code-font text-dim" id="ql-state-key">Chưa khởi tạo</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Top Candidate Actions Q-Values Ranking -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">⚡</span>
+                    <h4 class="card-heading">XẾP HẠNG Q-VALUES CHO HÀNH ĐỘNG BƯỚC NÀY</h4>
+                  </div>
+                  <span class="card-pill-tag">Action Mask Filtered</span>
+                </div>
+                <div class="ql-actions-container" id="ql-actions-container">
+                  <div class="empty-hint">Đang tính toán Q-values cho các hành động hợp lệ...</div>
+                </div>
+              </div>
+
+              <!-- Training & Experimentation Controls -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🚀</span>
+                    <h4 class="card-heading">HUẤN LUYỆN & CHẠY THỬ NGHIỆM Q-LEARNING</h4>
+                  </div>
+                </div>
+                <div class="ql-train-box">
+                  <p class="ql-desc">
+                    Agent học cách tối ưu hoá quyết định điều phối qua từng episode. Bạn có thể chọn huấn luyện chạy ngầm trong nền hoặc chuyển chế độ sang <strong>🧠 Q-Learning</strong> để tự động điều phối theo bảng Q-Table đã học!
+                  </p>
+                  <div class="ql-buttons-row">
+                    <button id="btn-ql-train-5" class="btn btn-kemetra-primary btn-sm" title="Huấn luyện thêm 5 episodes trong nền">
+                      🚀 Huấn luyện +5 Ep
+                    </button>
+                    <button id="btn-ql-train-15" class="btn btn-kemetra-ctrl btn-sm" title="Huấn luyện thêm 15 episodes">
+                      ⚡ Huấn luyện +15 Ep
+                    </button>
+                    <button id="btn-ql-reset" class="btn btn-kemetra-danger btn-sm" title="Nạp lại trọng số Q-Table ban đầu">
+                      🔄 Tải lại Q-Table
+                    </button>
+                  </div>
+                  <div class="ql-train-status" id="ql-train-status">
+                    Trạng thái: Sẵn sàng thử nghiệm
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: SARSA REINFORCEMENT LEARNING -->
+            <div class="tab-content" id="tab-sarsa">
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">⚡</span>
+                    <h4 class="card-heading">AGENT SARSA (ON-POLICY TD CONTROL)</h4>
+                  </div>
+                  <span class="card-pill-tag" id="sarsa-mode-badge" style="background:#fef3c7; color:#d97706;">SARSA Policy</span>
+                </div>
+                <div class="ql-stats-grid">
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Số trạng thái đã học:</span>
+                    <span class="ql-stat-val text-accent" id="sarsa-states-count">0</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Hệ số khám phá (ε):</span>
+                    <span class="ql-stat-val" id="sarsa-epsilon">0.05</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Tốc độ học (α) / γ:</span>
+                    <span class="ql-stat-val">0.10 / 0.95</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Cơ chế TD Update:</span>
+                    <span class="ql-stat-val text-success">On-Policy A'</span>
+                  </div>
+                  <div class="ql-stat-item full-width">
+                    <span class="ql-stat-label">Hành động SARSA chọn bước này:</span>
+                    <span class="ql-stat-val code-font text-dim" id="sarsa-chosen-action">Action #0</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SARSA Training Card -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🚀</span>
+                    <h4 class="card-heading">HUẤN LUYỆN & CHẠY THỬ NGHIỆM SARSA</h4>
+                  </div>
+                </div>
+                <div class="ql-train-box">
+                  <p class="ql-desc">
+                    Thuật toán SARSA cập nhật hàm giá trị trực tiếp dựa trên hành động tiếp theo được chọn theo chính sách ε-greedy (On-policy). Chuyển chế độ sang <strong>⚡ SARSA</strong> trên thanh công cụ để kích hoạt điều phối!
+                  </p>
+                  <div class="ql-buttons-row">
+                    <button id="btn-sarsa-train-10" class="btn btn-kemetra-primary btn-sm" title="Huấn luyện thêm 10 episodes SARSA">
+                      ⚡ Huấn luyện +10 Ep
+                    </button>
+                    <button id="btn-sarsa-train-30" class="btn btn-kemetra-ctrl btn-sm" title="Huấn luyện thêm 30 episodes SARSA">
+                      🚀 Huấn luyện +30 Ep
+                    </button>
+                  </div>
+                  <div class="ql-train-status" id="sarsa-train-status">
+                    Trạng thái: Sẵn sàng thử nghiệm
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: ON-POLICY MONTE CARLO -->
+            <div class="tab-content" id="tab-mc">
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🎲</span>
+                    <h4 class="card-heading">AGENT MONTE CARLO (FIRST-VISIT CONTROL)</h4>
+                  </div>
+                  <span class="card-pill-tag" id="mc-mode-badge" style="background:#e0f2fe; color:#0369a1;">MC Policy Ready</span>
+                </div>
+                <div class="ql-stats-grid">
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Số trạng thái đã học:</span>
+                    <span class="ql-stat-val text-accent" id="mc-states-count">0</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Hệ số khám phá (ε):</span>
+                    <span class="ql-stat-val" id="mc-epsilon">0.05</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Hệ số chiết khấu γ:</span>
+                    <span class="ql-stat-val">0.95</span>
+                  </div>
+                  <div class="ql-stat-item">
+                    <span class="ql-stat-label">Adapter cấu hình:</span>
+                    <span class="ql-stat-val text-success">GroupAdapter v2</span>
+                  </div>
+                  <div class="ql-stat-item full-width">
+                    <span class="ql-stat-label">Hành động Monte Carlo chọn bước này:</span>
+                    <span class="ql-stat-val code-font text-dim" id="mc-chosen-action">WAIT</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Monte Carlo Training Card -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🚀</span>
+                    <h4 class="card-heading">HUẤN LUYỆN & CHẠY THỬ NGHIỆM MONTE CARLO</h4>
+                  </div>
+                </div>
+                <div class="ql-train-box">
+                  <p class="ql-desc">
+                    Thuật toán On-policy First-Visit Monte Carlo học trực tiếp từ toàn bộ đường đi (episodes) thực tế mà không cần xấp xỉ hàm bootstrap. Chuyển chế độ sang <strong>🎲 Monte Carlo</strong> trên thanh công cụ để kích hoạt điều phối!
+                  </p>
+                  <div class="ql-buttons-row">
+                    <button id="btn-mc-train-15" class="btn btn-kemetra-primary btn-sm" title="Huấn luyện thêm 15 episodes Monte Carlo">
+                      🎲 Huấn luyện +15 Ep
+                    </button>
+                    <button id="btn-mc-train-50" class="btn btn-kemetra-ctrl btn-sm" title="Huấn luyện thêm 50 episodes Monte Carlo">
+                      ⚡ Huấn luyện +50 Ep
+                    </button>
+                  </div>
+                  <div class="ql-train-status" id="mc-train-status">
+                    Trạng thái: Sẵn sàng thử nghiệm
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 5: MDP & REWARD METRICS -->
+            <div class="tab-content" id="tab-mdp">
+              <!-- Reward Breakdown Card -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">📊</span>
+                    <h4 class="card-heading">PHÂN TÍCH HÀM PHẦN THƯỞNG (REWARD)</h4>
+                  </div>
+                  <span class="badge reward-num" id="mdp-total-reward">0.00</span>
+                </div>
+                <div class="reward-breakdown-list">
+                  <div class="reward-row">
+                    <span class="reward-name">Phạt thời gian chờ (Wait Penalty):</span>
+                    <span class="reward-val text-danger" id="r-wait">0.00</span>
+                  </div>
+                  <div class="reward-row">
+                    <span class="reward-name">Phạt cuộc gọi thất bại (Failure Penalty):</span>
+                    <span class="reward-val text-danger" id="r-fail">0.00</span>
+                  </div>
+                  <div class="reward-row">
+                    <span class="reward-name">Phạt quãng đường di chuyển (-0.05/km):</span>
+                    <span class="reward-val text-warning" id="r-dist">0.00</span>
+                  </div>
+                  <div class="reward-row">
+                    <span class="reward-name">Thưởng hoàn thành cuộc gọi (Bonus):</span>
+                    <span class="reward-val text-success" id="r-bonus">+0.00</span>
+                  </div>
+                  <div class="reward-divider"></div>
+                  <div class="reward-row font-bold">
+                    <span>Phần thưởng bước vừa qua (r_t):</span>
+                    <span id="r-step">0.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MDP Spaces & Mask Info -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">📐</span>
+                    <h4 class="card-heading">KHÔNG GIAN MDP & ACTION MASK</h4>
+                  </div>
+                </div>
+                <div class="mdp-info-grid">
+                  <div class="mdp-info-item">
+                    <span class="label">Tổng hành động tiềm năng:</span>
+                    <span class="val text-accent" id="mdp-potential-actions">17</span>
+                  </div>
+                  <div class="mdp-info-item">
+                    <span class="label">Hành động hợp lệ bước này:</span>
+                    <span class="val text-success" id="mdp-valid-actions">1</span>
+                  </div>
+                  <div class="mdp-info-item">
+                    <span class="label">Hành động vừa thực hiện:</span>
+                    <span class="val" id="mdp-action-id">#0</span>
+                  </div>
+                  <div class="mdp-info-item">
+                    <span class="label">Tỷ lệ cứu thành công:</span>
+                    <span class="val text-warning" id="success-rate-text">100%</span>
+                  </div>
+                  <div class="mdp-info-item full-width">
+                    <div class="success-rate-bar-bg">
+                      <div class="success-rate-bar-fill" id="success-rate-bar" style="width: 100%;"></div>
+                    </div>
+                  </div>
+                  <div class="mdp-info-item full-width">
+                    <span class="label">Giải mã phân công gần nhất:</span>
+                    <span class="code-font" id="mdp-decoded-action">Không phân công</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4 Hospitals Infrastructure -->
+              <div class="kemetra-card panel-card">
+                <div class="card-title-bar">
+                  <div class="card-heading-group">
+                    <span class="card-icon">🏥</span>
+                    <h4 class="card-heading">HỆ THỐNG 4 BỆNH VIỆN TIẾP NHẬN</h4>
+                  </div>
+                </div>
+                <div class="hospital-list" id="hospital-list">
+                  <!-- Dynamic hospitals loaded here -->
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 6: EVENT LOGS (Device log) -->
+            <div class="tab-content" id="tab-logs">
+              <div class="kemetra-card panel-card">
+                <div class="log-control-bar">
+                  <div class="log-filter-buttons">
+                    <button class="filter-btn active" data-filter="all">Tất cả</button>
+                    <button class="filter-btn" data-filter="call">Cuộc gọi</button>
+                    <button class="filter-btn" data-filter="amb">Xe cứu thương</button>
+                    <button class="filter-btn" data-filter="traffic">Giao thông</button>
+                  </div>
+                  <button id="btn-copy-log" class="btn btn-kemetra-ctrl btn-sm">📋 Sao chép</button>
+                </div>
+                <div class="log-container" id="log-container">
+                  <pre id="log-text">Chưa có nhật ký phát sinh...</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <!-- CONFIGURATION MODAL -->
   <div class="modal-backdrop" id="config-modal" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>⚙️ CẤU HÌNH THAM SỐ MÔ PHỎNG</h2>
+        <div class="modal-title-group">
+          <span class="modal-icon">⚙️</span>
+          <h3>Cấu Hình Tham Số Mô Phỏng Điều Phối</h3>
+        </div>
         <button class="modal-close" id="modal-close-btn">×</button>
       </div>
       <div class="modal-body">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="cfg-ambulances">Số lượng xe cứu thương:</label>
-            <input type="number" id="cfg-ambulances" min="1" max="12" value="6">
-            <span class="help-text">Mặc định: 6 xe (ban đầu rảnh)</span>
-          </div>
-          <div class="form-group">
-            <label for="cfg-lambda">Tốc độ sinh cuộc gọi (Poisson λ):</label>
-            <input type="number" id="cfg-lambda" min="0.01" max="1.0" step="0.05" value="0.1">
-            <span class="help-text">Mặc định: 0.1 cuộc gọi / phút</span>
-          </div>
-          <div class="form-group">
-            <label for="cfg-max-pending">Số cuộc gọi chờ tối đa (Slots):</label>
-            <input type="number" id="cfg-max-pending" min="1" max="5" value="3">
-            <span class="help-text">Mặc định: 3 (vượt quá sẽ từ chối)</span>
-          </div>
-          <div class="form-group">
-            <label for="cfg-max-time">Thời gian nhận cuộc gọi (phút):</label>
-            <input type="number" id="cfg-max-time" min="30" max="1440" step="30" value="360">
-            <span class="help-text">Mặc định: 360 phút (6.0 giờ)</span>
-          </div>
-          <div class="form-group">
-            <label for="cfg-overtime">Giới hạn thời gian quá giờ (phút):</label>
-            <input type="number" id="cfg-overtime" min="60" max="720" step="60" value="300">
-            <span class="help-text">Mặc định: 300 phút quá giờ</span>
-          </div>
-          <div class="form-group">
-            <label for="cfg-seed">Hạt giống ngẫu nhiên (Seed):</label>
-            <input type="number" id="cfg-seed" min="0" max="999999" value="42">
-            <span class="help-text">Mặc định: 42 (đảm bảo tái lập)</span>
-          </div>
+        <div class="form-row">
+          <label for="cfg-ambulances">Số lượng xe cứu thương (num_ambulances):</label>
+          <input type="number" id="cfg-ambulances" min="1" max="15" value="6">
+          <span class="form-hint">Mặc định: 6 xe xuất phát tại các cung ngẫu nhiên.</span>
+        </div>
+        <div class="form-row">
+          <label for="cfg-lambda">Tỷ lệ sinh cuộc gọi Poisson (lambda):</label>
+          <input type="number" id="cfg-lambda" min="0.01" max="1.0" step="0.01" value="0.1">
+          <span class="form-hint">Mặc định: 0.1 cuộc gọi/phút (trung bình 10 phút/ca).</span>
+        </div>
+        <div class="form-row">
+          <label for="cfg-max-pending">Số slot cuộc gọi chờ tối đa (max_pending_calls):</label>
+          <input type="number" id="cfg-max-pending" min="1" max="5" value="3" readonly>
+          <span class="form-hint">Cố định 3 slots theo đặc tả MDP bài toán.</span>
+        </div>
+        <div class="form-row">
+          <label for="cfg-max-time">Thời gian ca trực chuẩn (max_time phút):</label>
+          <input type="number" id="cfg-max-time" min="60" max="1440" value="360">
+          <span class="form-hint">Mặc định: 360 phút (6 giờ hoạt động).</span>
+        </div>
+        <div class="form-row">
+          <label for="cfg-overtime">Thời gian bù giờ tối đa (max_overtime phút):</label>
+          <input type="number" id="cfg-overtime" min="30" max="600" value="300">
+          <span class="form-hint">Mặc định: 300 phút để giải quyết hết cuộc gọi dở dang.</span>
+        </div>
+        <div class="form-row">
+          <label for="cfg-seed">Random Seed:</label>
+          <input type="number" id="cfg-seed" value="42">
+          <span class="form-hint">Seed khởi tạo đồ thị và xác suất Poisson lặp lại kết quả.</span>
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btn-modal-cancel" class="btn btn-secondary">Hủy</button>
-        <button id="btn-modal-save" class="btn btn-primary">Áp dụng & Khởi động lại</button>
+        <button class="btn btn-kemetra-ctrl" id="btn-modal-cancel">Hủy bỏ</button>
+        <button class="btn btn-kemetra-primary" id="btn-modal-save">Áp dụng & Khởi động lại</button>
       </div>
     </div>
   </div>
@@ -347,4 +791,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-

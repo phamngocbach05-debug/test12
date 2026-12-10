@@ -18,6 +18,8 @@ from dispatch_env.types import (
 from dispatch_env.call import EmergencyCall
 from dispatch_env.ambulance import Ambulance
 from dispatch_env.environment import AmbulanceDispatchEnv
+from dispatch_env.q_learning import QLearningAgent
+from dispatch_env.sarsa import SarsaAgent, SARSAAgent
 
 __all__ = [
     "AmbulanceStatus",
@@ -34,4 +36,7 @@ __all__ = [
     "EmergencyCall",
     "Ambulance",
     "AmbulanceDispatchEnv",
+    "QLearningAgent",
+    "SarsaAgent",
+    "SARSAAgent",
 ]

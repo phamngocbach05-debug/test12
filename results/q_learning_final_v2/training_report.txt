@@ -1,0 +1,92 @@
+================================================================================
+BÁO CÁO KẾT QUẢ HUẤN LUYỆN & ĐÁNH GIÁ TABULAR Q-LEARNING
+Dự án: Ambulance Dispatch Simulation
+Thời gian tạo báo cáo: 2026-11-14 07:27:36
+================================================================================
+
+1. CẤU HÌNH HUẤN LUYỆN (HYPERPARAMETERS)
+--------------------------------------------------------------------------------
+  Số episodes huấn luyện: 2
+  Tốc độ học (alpha): 0.12 (adaptive_alpha=True, alpha_min=0.015, alpha_decay=0.04)
+  Hệ số chiết khấu (gamma): 0.96
+  Khám phá (epsilon): start=0.8, min=0.02
+  Hạt giống cơ sở (seed): 42
+  Hạt giống huấn luyện: 42 .. 43
+  Hạt giống validation: 50042 .. 50051 (chu kỳ val: 1 ep)
+  Hạt giống đánh giá: 200042 .. 200042
+  Top-K điều phối mỗi slot: 2
+  Replay buffer: capacity=15000, batch_size=128
+  Thời gian huấn luyện: 1.14 phút (68.3 giây)
+  Thời gian đánh giá: 0.30 phút (17.8 giây)
+  Checkpoint tốt nhất: Episode 2 (Val score=61.16%, -911.64)
+  Kích thước Q-table: 56 cặp trạng thái-hành động
+
+2. KẾT QUẢ KIỂM CHỨNG CORRECTNESS GATE (G1 - G7)
+--------------------------------------------------------------------------------
+  [PASS] G1_observation_and_status_mapping      | Observation đủ khóa chuẩn và khớp AmbulanceStatus.IDLE
+  [PASS] G2_action_mask_zero_violations         | mask_violations=0
+  [PASS] G3_learning_update_correctness         | Semi-MDP/Terminal/adaptive_alpha + 1-ep probe Q=53 cặp, finite=True
+  [PASS] G4_reward_reconciliation_with_t0       | t0 + sum(step_rewards) == total_reward & served+failed+unresolved == calls
+  [PASS] G5_eval_policy_frozen                  | Q-table và visit_counts bất biến trong đánh giá
+  [PASS] G6_env_static_and_config               | AST mutations=0, core_env_imports=0, default_config=True
+  [PASS] G6_env_git_working_tree                | sạch so với HEAD (giới hạn: không kiểm được thay đổi đã commit trước)
+  [PASS] G7_seed_reproducibility                | Lặp lại seed=200042 khớp reward/served/failed/action_trace
+
+3. BẢNG KẾT QUẢ CHI TIẾT TỪNG SEED ĐÁNH GIÁ (EVALUATION PER SEED)
+--------------------------------------------------------------------------------
+  Seed     Chiến lược      Hoàn thành     Thất bại     Tỉ lệ (%)    Reward       No-op (%) 
+  200042   Q-learning       21/41  ca ( 51.2%)  20 ca       51.2%         -1568.97   62.7%    
+  200042   Auto-dispatch    23/41  ca ( 56.1%)  18 ca       56.1%         -1193.25    0.0%    
+
+4. BẢNG TỔNG KẾT THỐNG KÊ TOÀN DIỆN (MEAN ± STD, MIN, MAX)
+--------------------------------------------------------------------------------
+  [Q-learning] (N=1 seeds):
+    Served Rate (%)      :    51.22 ±   0.00  (min=   51.22, max=   51.22, n=1/1)
+    Failed Rate (%)      :    48.78 ±   0.00  (min=   48.78, max=   48.78, n=1/1)
+    Unresolved Rate (%)  :     0.00 ±   0.00  (min=    0.00, max=    0.00, n=1/1)
+    High-Sev Served (%)  :    27.27 ±   0.00  (min=   27.27, max=   27.27, n=1/1)
+    High-Sev Resp (p)    :    22.93 ±   0.00  (min=   22.93, max=   22.93, n=1/1)
+    Avg Wait (p)         :    34.57 ±   0.00  (min=   34.57, max=   34.57, n=1/1)
+    Avg Slack (p)        :    -3.09 ±   0.00  (min=   -3.09, max=   -3.09, n=1/1)
+    Prio Violation (%)   :     1.96 ±   0.00  (min=    1.96, max=    1.96, n=1/1)
+    Episode Reward       : -1568.97 ±   0.00  (min=-1568.97, max=-1568.97, n=1/1)
+    Total Distance (km)  :   711.50 ±   0.00  (min=  711.50, max=  711.50, n=1/1)
+    Utilization (%)      :    75.27 ±   0.00  (min=   75.27, max=   75.27, n=1/1)
+    No-op QĐ (%)         :    62.75 ±   0.00  (min=   62.75, max=   62.75, n=1/1)
+    State Hit (%)        :    76.47 ±   0.00  (min=   76.47, max=   76.47, n=1/1)
+  [Auto-dispatch] (N=1 seeds):
+    Served Rate (%)      :    56.10 ±   0.00  (min=   56.10, max=   56.10, n=1/1)
+    Failed Rate (%)      :    43.90 ±   0.00  (min=   43.90, max=   43.90, n=1/1)
+    Unresolved Rate (%)  :     0.00 ±   0.00  (min=    0.00, max=    0.00, n=1/1)
+    High-Sev Served (%)  :    27.27 ±   0.00  (min=   27.27, max=   27.27, n=1/1)
+    High-Sev Resp (p)    :    14.56 ±   0.00  (min=   14.56, max=   14.56, n=1/1)
+    Avg Wait (p)         :    30.82 ±   0.00  (min=   30.82, max=   30.82, n=1/1)
+    Avg Slack (p)        :     1.17 ±   0.00  (min=    1.17, max=    1.17, n=1/1)
+    Prio Violation (%)   :     0.00 ±   0.00  (min=    0.00, max=    0.00, n=1/1)
+    Episode Reward       : -1193.25 ±   0.00  (min=-1193.25, max=-1193.25, n=1/1)
+    Total Distance (km)  :   707.24 ±   0.00  (min=  707.24, max=  707.24, n=1/1)
+    Utilization (%)      :    72.26 ±   0.00  (min=   72.26, max=   72.26, n=1/1)
+    No-op QĐ (%)         :     0.00 ±   0.00  (min=    0.00, max=    0.00, n=1/1)
+    State Hit (%)        :     0.00 ±   0.00  (min=    0.00, max=    0.00, n=1/1)
+
+5. PHÂN TÍCH NGUYÊN NHÂN VÀ GIẢI PHÁP WAIT LOOP
+--------------------------------------------------------------------------------
+  Nguyên nhân cốt lõi của WAIT loop:
+    1. Bất đối xứng Semi-MDP: Hành động WAIT chỉ kéo dài 1 phút (chiết khấu gamma^1 = 0.96),
+       trong khi DISPATCH kéo dài 5-15 phút đến khi có cuộc gọi mới (chiết khấu gamma^15 = 0.54).
+    2. Độ trễ phần thưởng hoàn thành: Phần thưởng hoàn thành (+50, +65, +70) chỉ xuất hiện
+       sau 20-30 phút khi xe đưa bệnh nhân đến bệnh viện, trong khi transition của DISPATCH
+       đã bị đóng từ phút thứ 5-10 mà không nhận được tín chỉ hoàn thành nào.
+    3. Gán nhầm phần thưởng: Khi xe hoàn thành ở phút 30, nếu agent đang chọn WAIT cho một
+       cuộc gọi khác, phần thưởng +70 lại được cộng vào macro_reward của hành động WAIT!
+    4. Tie-breaking mặc định chọn 0: Trên các trạng thái chưa gặp (unseen state), giá trị Q
+       đều bằng 0.0, thuật toán tie-break chọn phần tử đầu tiên (action 0 = WAIT).
+
+  Giải pháp khắc phục:
+    1. Immediate Dispatch Credit Assignment: Gán tín chỉ hoàn thành kỳ vọng trực tiếp vào
+       thời điểm điều phối cho các cuộc gọi khả thi (ETA <= deadline - t), đồng thời loại trừ
+       completion_bonus xuất hiện trễ ở các bước sau để tránh gán nhầm cho WAIT.
+    2. Smart Deterministic Tie-breaking: Khi các giá trị Q bằng nhau (trạng thái chưa gặp),
+       ưu tiên hành động điều phối tốt nhất thay vì mặc định chọn WAIT, loại bỏ hoàn toàn
+       hiện tượng kẹt trong vòng lặp chờ vô tận trên các trạng thái mới.
+================================================================================
